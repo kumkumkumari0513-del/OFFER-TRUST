@@ -1,0 +1,13 @@
+services:
+  app:
+    build: .
+    ports: ["3000:3000"]
+    env_file: .env
+    volumes: ["offertrust-data:/data"]
+    restart: unless-stopped
+  # Optional malware scanning. Uncomment, then set CLAMD_HOST=clamav in .env
+  # clamav:
+  #   image: clamav/clamav:stable
+  #   restart: unless-stopped
+volumes:
+  offertrust-data:

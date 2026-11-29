@@ -1,0 +1,3 @@
+-- Reference only: the app creates these tables automatically on first request (CREATE TABLE IF NOT EXISTS).
+-- The authoritative list is SCHEMA in backend/src/db.js (works on PostgreSQL and SQLite).
+-- Tables: companies, users, sessions, offers, notes, reports, blacklist, audit, rl (rate limits).

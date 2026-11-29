@@ -1,0 +1,5 @@
+backend/tests
+docs
+Dockerfile
+docker-compose.yml
+.github

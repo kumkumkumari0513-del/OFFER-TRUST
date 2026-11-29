@@ -1,0 +1,17 @@
+{
+  "name": "offertrust",
+  "version": "1.0.0",
+  "description": "OfferTrust - verified recruitment offer portal (zero-dependency Node backend + static frontend)",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "start": "node backend/src/index.js",
+    "test": "node --test backend/tests/*.test.js"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^0.10.4"
+  }
+}
