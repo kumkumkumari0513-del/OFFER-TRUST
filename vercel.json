@@ -7,7 +7,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'none'; script-src 'self' 'sha256-F1zqevgwHCRNjywONGiUeJZPkcl/F9shKEIWsJC5jQo=' https://cdnjs.cloudflare.com; style-src 'self' 'sha256-uT406UYAT/O728XkioW6R7Tj2S+ktddYQl5pBA3yZVI='; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+          "value": "default-src 'none'; script-src 'self' 'sha256-keMrxwyJXawAsjWfHUmEjTqiZoWipAM9ztZGSXfMmeg=' https://cdnjs.cloudflare.com; style-src 'self' 'sha256-sMZbg50nQ5Bd3Wtu0rQR9CsJNmUw624bp9GmmpKJ/VI='; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
         },
         {
           "key": "X-Content-Type-Options",
