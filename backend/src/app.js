@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { openDb } from './db.js';
 import * as S from './security.js';
 import { analyse, score, category } from './rules.js';
+import * as W from './webauthn.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
@@ -25,11 +26,13 @@ export function createApp(opts = {}) {
     require2fa: opts.require2fa ?? env.REQUIRE_ADMIN_2FA === 'true',
     trustProxy: opts.trustProxy ?? (env.TRUST_PROXY === '1' || !!env.VERCEL),
     clamHost: opts.clamHost ?? env.CLAMD_HOST, clamPort: opts.clamPort ?? env.CLAMD_PORT ?? 3310,
+    rpOrigin: (opts.rpOrigin ?? env.WEBAUTHN_ORIGIN ?? (env.VERCEL_PROJECT_PRODUCTION_URL ? 'https://' + env.VERCEL_PROJECT_PRODUCTION_URL : 'http://localhost:3000')).replace(/\/$/, ''),
     limits: { api: 300, login: 10, upload: 20, ...(opts.limits || {}) },
   };
   if (cfg.prod && cfg.secret.length < 32) throw new Error('APP_SECRET must be set to at least 32 characters in production.');
   if (!cfg.secret) cfg.secret = 'dev-only-secret-do-not-use-in-production!!';
   const key = S.keyFrom(cfg.secret);
+  const rpId = new URL(cfg.rpOrigin).hostname;
   let db; const N = Number;
   const q = (sql, ...p) => db.q(sql, p);
   const one = async (sql, ...p) => (await db.q(sql, p))[0];
@@ -195,6 +198,40 @@ export function createApp(opts = {}) {
     await run('UPDATE users SET totp_ok=1, totp_step=$1 WHERE id=$2', step, user.id); await audit(user.email, '2FA enabled'); return null;
   });
 
+  // ----- passkeys (WebAuthn: fingerprint / face / device screen-lock) -----
+  const newChallenge = async (kind, userId) => { const id = S.rand(8), ch = crypto.randomBytes(32).toString('base64url'); await run('INSERT INTO challenges(id,kind,user_id,challenge,expires) VALUES($1,$2,$3,$4,$5)', id, kind, userId, ch, Date.now() + 3e5); return { id, ch }; };
+  const takeChallenge = async (id, kind) => { const c = await one('SELECT * FROM challenges WHERE id=$1 AND kind=$2', String(id), kind); await run('DELETE FROM challenges WHERE id=$1', String(id)); if (!c || N(c.expires) < Date.now()) throw E(400, 'Challenge expired. Try again.'); return c; };
+  R('POST', '/api/auth/passkey/register/options', { roles: ANY }, async ({ user }) => {
+    const { id, ch } = await newChallenge('reg', user.id), have = await q('SELECT cred_id FROM passkeys WHERE user_id=$1', user.id);
+    return { challengeId: id, publicKey: { challenge: ch, rp: { id: rpId, name: 'OfferTrust' }, user: { id: W.b64u(user.id), name: user.email, displayName: user.name }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'required' }, excludeCredentials: have.map((x) => ({ type: 'public-key', id: x.cred_id })), attestation: 'none', timeout: 60000 } };
+  });
+  R('POST', '/api/auth/passkey/register/verify', { roles: ANY }, async ({ user, body }) => {
+    const c = await takeChallenge(body.challengeId, 'reg'); if (c.user_id !== user.id) throw E(403, 'Not allowed.');
+    let cred; try { cred = W.verifyRegistration({ body, challenge: c.challenge, origin: cfg.rpOrigin, rpId }); } catch (x) { throw E(400, 'Passkey registration failed: ' + x.message); }
+    if (await one('SELECT 1 AS x FROM passkeys WHERE cred_id=$1', cred.credId)) throw E(409, 'This passkey is already registered.');
+    await run('INSERT INTO passkeys(id,user_id,cred_id,pub,alg,counter,label,created) VALUES($1,$2,$3,$4,$5,$6,$7,$8)', S.rand(8), user.id, cred.credId, cred.pub, cred.alg, cred.counter, String(body.label || 'This device').slice(0, 60), now());
+    await audit(user.email, 'passkey added'); return null;
+  });
+  R('GET', '/api/auth/passkeys', { roles: ANY }, async ({ user }) => ({ items: await q('SELECT id,label,created FROM passkeys WHERE user_id=$1 ORDER BY created', user.id) }));
+  R('DELETE', '/api/auth/passkeys/:id', { roles: ANY }, async ({ user, params }) => { await run('DELETE FROM passkeys WHERE id=$1 AND user_id=$2', params.id, user.id); await audit(user.email, 'passkey removed'); return null; });
+  R('POST', '/api/auth/passkey/login/options', { noCsrf: true }, async ({ ip }) => {
+    if (!(await hit('pk:' + ip, cfg.limits.login * 3, 15 * 6e4))) throw E(429, 'Too many attempts. Try again later.');
+    const { id, ch } = await newChallenge('login', null);
+    return { challengeId: id, publicKey: { challenge: ch, rpId, userVerification: 'required', timeout: 60000 } };
+  });
+  R('POST', '/api/auth/passkey/login/verify', { noCsrf: true }, async ({ body, res, ip }) => {
+    if (!(await hit('pk:' + ip, cfg.limits.login * 3, 15 * 6e4))) throw E(429, 'Too many attempts. Try again later.');
+    const bad = E(401, 'Passkey sign-in failed.'), c = await takeChallenge(body.challengeId, 'login');
+    const k = await one('SELECT * FROM passkeys WHERE cred_id=$1', String(body.id)); if (!k) throw bad;
+    const u = await one('SELECT * FROM users WHERE id=$1', k.user_id); if (!u || (body.role && u.role !== body.role)) throw bad;
+    if (N(u.lock_until) > Date.now()) throw E(423, 'Account locked for 15 minutes after repeated failures.');
+    let counter; try { counter = W.verifyAssertion({ body, challenge: c.challenge, origin: cfg.rpOrigin, rpId, pub: k.pub, storedCounter: N(k.counter) }); } catch { await audit(u.email, 'passkey login failed'); throw bad; }
+    await run('UPDATE passkeys SET counter=$1 WHERE id=$2', counter, k.id);
+    const csrfToken = await newSession(res, u.id); await audit(u.email, 'login via passkey ' + u.role);
+    return { user: publicUser(u), csrfToken, needs2faEnrolment: false };
+  });
+
   // ----- offers -----
   R('POST', '/api/offers', { roles: ['candidate'] }, async ({ user, body }) => {
     if (!(await hit('up:' + user.id, cfg.limits.upload, 36e5))) throw E(429, 'Upload limit reached. Try later.');
@@ -348,7 +385,7 @@ export function createApp(opts = {}) {
         if (r.o.roles) { if (!ctx.user) throw E(401, 'Login required.'); if (!r.o.roles.includes(ctx.user.role)) throw E(403, 'Not allowed.'); }
         if (req.method !== 'GET') ctx.body = await readJson(req);
         if (ctx.user && req.method !== 'GET' && !r.o.noCsrf && !S.eq(req.headers['x-csrf-token'] || '', ctx.session.csrf)) throw E(403, 'Invalid CSRF token.');
-        if (ctx.user?.role === 'admin' && cfg.require2fa && !N(ctx.user.totp_ok) && !url.pathname.startsWith('/api/auth/')) throw E(403, 'Admin 2FA enrolment required.');
+        if (ctx.user?.role === 'admin' && cfg.require2fa && !N(ctx.user.totp_ok) && !url.pathname.startsWith('/api/auth/') && !(await one('SELECT 1 AS x FROM passkeys WHERE user_id=$1', ctx.user.id))) throw E(403, 'Admin 2FA enrolment required.');
         const out = await r.fn(ctx);
         if (out && out.raw) { res.writeHead(200, out.headers); return res.end(out.raw); }
         return send(res, 200, { ok: true, data: out ?? null });

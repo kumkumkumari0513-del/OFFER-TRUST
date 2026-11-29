@@ -89,6 +89,7 @@ tr:hover td{background:color-mix(in srgb,var(--pr) 5%,transparent)}
 .foot{max-width:1000px;margin:0 auto;padding:18px 16px 32px;text-align:center;color:var(--mu);font-size:.85rem}
 @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 main>*{animation:rise .55s cubic-bezier(.2,.8,.2,1) both}main>*:nth-child(2){animation-delay:.07s}main>*:nth-child(3){animation-delay:.14s}main>*:nth-child(4){animation-delay:.21s}main>*:nth-child(n+5){animation-delay:.28s}
+.bio{width:100%;margin-top:12px;padding:12px;font-size:1rem}
 @media print{header,#toast,.np{display:none!important}:root{--bg:#fff;--card:#fff;--tx:#000;--mu:#333}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .split{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center;max-width:960px;margin:auto}.split img{width:100%;height:auto;border-radius:12px;display:block}.split .card{margin:0;max-width:none!important}.art p{font-weight:700;text-align:center;margin:10px 0 0}@media(max-width:760px){.split{grid-template-columns:1fr}}
@@ -134,6 +135,34 @@ if(!t)add(5,"No readable text","OCR is not performed in this demo, so text rules
 return f}
 const score=f=>Math.min(100,f.reduce((a,x)=>a+x.s,0));
 const cat=s=>s>=50?"High":s>=25?"Medium":"Low";
+const B=u=>btoa(String.fromCharCode(...new Uint8Array(u))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const UB=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+const canPK=()=>!!(window.PublicKeyCredential&&navigator.credentials&&window.isSecureContext);
+function derToRaw(d){let o=2;if(d[1]&128)o+=d[1]&127;const rd=()=>{o++;const l=d[o++];let v=d.slice(o,o+l);o+=l;while(v.length>32&&v[0]===0)v=v.slice(1);const r=new Uint8Array(32);r.set(v,32-v.length);return r};const r=rd(),s=rd();return new Uint8Array([...r,...s])}
+async function pkRegister(u){
+if(!canPK())throw new Error("Fingerprint/face unlock needs a secure (https) page in a browser that supports passkeys.");
+const ch=crypto.getRandomValues(new Uint8Array(32));
+const cred=await navigator.credentials.create({publicKey:{challenge:ch,rp:{name:"OfferTrust",id:location.hostname},user:{id:new TextEncoder().encode(u.id),name:u.email,displayName:u.name},pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"required"},excludeCredentials:(u.passkeys||[]).map(k=>({type:"public-key",id:UB(k.id)})),attestation:"none",timeout:60000}});
+const r=cred.response,pub=r.getPublicKey?r.getPublicKey():null,alg=r.getPublicKeyAlgorithm?r.getPublicKeyAlgorithm():0;
+if(!pub||![-7,-257].includes(alg))throw new Error("This device returned an unsupported key type.");
+(u.passkeys=u.passkeys||[]).push({id:B(cred.rawId),pub:B(pub),alg,label:(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||"This device",created:new Date().toISOString()})}
+async function pkLogin(role){
+if(!canPK())throw new Error("Fingerprint/face unlock needs a secure (https) page in a browser that supports passkeys.");
+const ch=crypto.getRandomValues(new Uint8Array(32));
+const cred=await navigator.credentials.get({publicKey:{challenge:ch,rpId:location.hostname,userVerification:"required",timeout:60000}});
+const r=cred.response,id=B(cred.rawId),bad=new Error("This fingerprint/face is not registered for this portal.");
+const u=DB.users.find(x=>x.role===role&&(x.passkeys||[]).some(k=>k.id===id));if(!u)throw bad;
+const k=u.passkeys.find(x=>x.id===id),cd=JSON.parse(new TextDecoder().decode(r.clientDataJSON));
+if(cd.type!=="webauthn.get"||cd.challenge!==B(ch)||cd.origin!==location.origin)throw new Error("Sign-in check failed (wrong challenge or site).");
+const ad=new Uint8Array(r.authenticatorData);
+if(B(ad.slice(0,32))!==B(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(location.hostname))))throw new Error("Sign-in check failed (wrong site).");
+if(!(ad[32]&1)||!(ad[32]&4))throw new Error("Fingerprint/face check was not completed on the device.");
+const data=new Uint8Array([...ad,...new Uint8Array(await crypto.subtle.digest("SHA-256",r.clientDataJSON))]),es=k.alg===-7;
+const key=await crypto.subtle.importKey("spki",UB(k.pub),es?{name:"ECDSA",namedCurve:"P-256"}:{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);
+const sig=es?derToRaw(new Uint8Array(r.signature)):new Uint8Array(r.signature);
+if(!await crypto.subtle.verify(es?{name:"ECDSA",hash:"SHA-256"}:"RSASSA-PKCS1-v1_5",key,sig,data))throw new Error("Fingerprint/face signature could not be verified.");
+return u}
+function secCard(u){const ks=u.passkeys||[];return'<div class="card"><h2>🔐 Fingerprint &amp; face unlock</h2><p class="mu">Uses your device’s own fingerprint, face or screen lock (Windows Hello, Touch ID, Face ID, Android). Your biometric never leaves the device; OfferTrust keeps only a public key.</p>'+(canPK()?"":"<p><b>This page or browser does not support passkeys. Open the https site in a current browser.</b></p>")+tbl(["Device","Added",""],ks.map((k,i)=>"<tr><td>"+e(k.label)+"</td><td>"+e(k.created.slice(0,10))+'</td><td><button class="s" data-act="pkdel" data-i="'+i+'">Remove</button></td></tr>').join(""))+'<p><button data-act="pkadd">➕ Enable fingerprint / face on this device</button></p></div>'}
 const forms={
 async login(d,f){const role=f.dataset.role,u=DB.users.find(x=>x.email===d.email.trim().toLowerCase()&&x.role===role);const bad="Invalid email or password.";
 if(!u)throw new Error(bad);if(u.lock>Date.now())throw new Error("Account locked for 15 minutes after repeated failures.");
@@ -156,6 +185,9 @@ DB.reports.push(r);await log("report "+r.id,u.email);save();toast("Complaint fil
 check(d){location.hash="#/check/"+encodeURIComponent(d.vid.trim().toUpperCase())}};
 const act={
 print(){window.print()},
+async pkadd(){const u=me();await pkRegister(u);await log("passkey added",u.email);save();toast("Fingerprint / face unlock enabled on this device.");render()},
+async pkdel(el){const u=me();u.passkeys.splice(+el.dataset.i,1);await log("passkey removed",u.email);save();render()},
+async pklogin(el){const u=await pkLogin(el.dataset.role);S=DB.sess=u.id;await log("login via passkey "+u.role,u.email);save();location.hash="#/dash"},
 showpw(el){document.querySelectorAll("[type=password],[data-pw]").forEach(i=>{i.dataset.pw=1;i.type=el.checked?"text":"password"})},
 async logout(){await log("logout",(me()||{}).email);S=DB.sess=null;save();location.hash="#/"},
 async decide(el){const o=DB.offers.find(x=>x.id===el.dataset.id),u=me(),c=DB.companies.find(x=>x.id===u.companyId);
@@ -184,7 +216,7 @@ field("Password","password","password",'autocomplete="'+(reg?"new":"current")+'-
 '<label><input type="checkbox" data-act="showpw"> Show password</label>'+(reg?'<p class="mu">12–128 characters. Not common, repetitive or containing your email name.</p>':"")+
 '<p><button>'+(reg?"Create account":"Log in")+"</button></p></form>"+
 (role==="admin"?'<p class="mu">Admin accounts are never public. Demo admin: admin@offertrust.demo / Admin-Demo-Pass-2026</p>':"")+
-'<div class="or"><span>or</span></div><div class="row">'+(role==="admin"?"":reg?'<a class="btn s sm" href="#/login/'+role+'">Already registered? Log in</a>':'<a class="btn s sm" href="#/register/'+role+'">✨ New here? Register</a>')+'<a class="btn s sm" href="#/">← Home</a></div>'+
+(reg?"":'<button type="button" class="s bio" data-act="pklogin" data-role="'+role+'">👆 Sign in with fingerprint / face</button>')+'<div class="or"><span>or</span></div><div class="row">'+(role==="admin"?"":reg?'<a class="btn s sm" href="#/login/'+role+'">Already registered? Log in</a>':'<a class="btn s sm" href="#/register/'+role+'">✨ New here? Register</a>')+'<a class="btn s sm" href="#/">← Home</a></div>'+
 '<p class="mu sw">Switch portal</p><div class="row">'+["candidate","hr","admin"].map(r=>'<a class="mini'+(r===role?" on":"")+'" href="#/login/'+r+'"'+(r===role?' aria-current="page"':"")+">"+{candidate:"👤 Candidate",hr:"🏢 HR",admin:"🛡️ Admin"}[r]+"</a>").join("")+"</div></div>"}
 function stats(){const O=DB.offers,c=s=>O.filter(o=>o.status===s).length;return{t:O.length,v:c("Verified"),p:c("Pending"),r:c("Rejected"),s:c("Suspicious"),i:c("Under Investigation"),vc:DB.companies.filter(x=>x.verified).length}}
 function trans(){const s=stats(),roles={};DB.offers.forEach(o=>{const k=o.role.toLowerCase();(roles[k]=roles[k]||[]).push(o.salary)});const mx=Math.max(1,s.t);
@@ -228,7 +260,7 @@ function render(){const h=location.hash.slice(2).split("/"),u=me(),a=$("#app");l
 const L=(href,t)=>'<a class="nb" href="'+href+'"'+(location.hash.startsWith(href.replace(/\/$/,""))?' aria-current="page"':"")+">"+t+"</a>";
 $("#nav").innerHTML=L("#/transparency","Transparency")+L("#/check/","Check ID")+(u?'<span class="chip">'+e(u.role)+'</span><button class="nb out" data-act="logout">Log out</button>':L("#/login/candidate","Candidate")+L("#/login/hr","HR")+L("#/login/admin","Admin"));
 if(h[0]==="login"||h[0]==="register"){if(u){location.hash="#/dash";return}v=auth(h[1],h[0]==="register");if(h[0]==="login"||h[0]==="register")v='<div class="split"><div class="art"><img src="'+IMG2+'" alt="A glowing padlock above a smartphone, representing secure passkey login" width="622" height="421"><p>Secure sign-in. Verified offers.</p></div>'+v+"</div>";if(h[0]==="register"&&h[1]==="admin")v="<p>Admin registration is not public.</p>"}
-else if(h[0]==="dash"){if(!u){location.hash="#/login/candidate";return}v=u.role==="admin"?admin():u.role==="hr"?hr(u):candidate(u)}
+else if(h[0]==="dash"){if(!u){location.hash="#/login/candidate";return}v=(u.role==="admin"?admin():u.role==="hr"?hr(u):candidate(u))+secCard(u)}
 else if(h[0]==="report"){if(!u){location.hash="#/login/candidate";return}v=report(decodeURIComponent(h[1]||""),u)}
 else if(h[0]==="transparency")v="<h1>Transparency dashboard</h1>"+trans();
 else if(h[0]==="check")v=check(decodeURIComponent(h[1]||"").toUpperCase());

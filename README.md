@@ -12,6 +12,9 @@ npm test                 # 13 backend tests
 npm start                # http://localhost:3000
 ```
 
+## Fingerprint and face unlock
+Uses WebAuthn passkeys: the device (Windows Hello, Touch ID, Face ID, Android) checks the biometric and OfferTrust stores only a public key. Needs https. Backend: `backend/src/webauthn.js` (set `WEBAUTHN_ORIGIN`). The front-end demo verifies locally in the browser.
+
 ## Status and limitations
 - Backend tests: 13 API/security tests pass locally. No browser, load or accessibility testing has been done.
 - Passwords use scrypt (built in), not Argon2id. Database is SQLite, not PostgreSQL.

@@ -12,6 +12,9 @@ Auth uses an HttpOnly, SameSite=Strict cookie (`ot_sid`). Every state-changing r
 | POST | /api/auth/logout | any | Ends session |
 | POST | /api/auth/change-password | any | `{current, next}`; revokes other sessions |
 | POST | /api/auth/2fa/enroll, /confirm | admin | TOTP enrolment (`otpauthUri`, then `{code}`) |
+| POST | /api/auth/passkey/register/options, /register/verify | any (logged in) | Enrol fingerprint / face / device lock (WebAuthn passkey) |
+| POST | /api/auth/passkey/login/options, /login/verify | public | Passwordless sign-in `{challengeId, id, role?, clientDataJSON, authenticatorData, signature}` |
+| GET/DELETE | /api/auth/passkeys(/:id) | any | List / remove own passkeys |
 | POST | /api/offers | candidate | `{company, role, salary, hrEmail, date, text?, fileBase64?, mime?}` |
 | GET | /api/offers?page&size&status | any | Own offers (candidate), company offers (approved HR), all (admin) |
 | GET | /api/offers/:id | owner/HR of company/admin | Offer + indicators |
