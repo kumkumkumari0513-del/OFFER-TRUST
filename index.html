@@ -61,12 +61,40 @@ button.d::before{background:#7a1710}
 .stats div{padding:14px;border-radius:14px;border:1px solid var(--bd);background:var(--card);text-align:center}
 .stats b{display:block;font-size:1.6rem;color:var(--pr)}.stats span{font-size:.82rem;color:var(--mu)}
 @media (prefers-reduced-motion:reduce){.fcard:hover{transform:none}}
+/* ---- visual refresh ---- */
+:root{--pr2:#4338ca;--sh:0 1px 2px rgba(15,23,42,.05),0 10px 28px rgba(15,23,42,.07)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--pr2:#a5b4fc;--sh:0 1px 2px rgba(0,0,0,.4),0 10px 28px rgba(0,0,0,.35)}}
+body{background:radial-gradient(900px 420px at 8% -8%,color-mix(in srgb,var(--pr) 16%,transparent),transparent),radial-gradient(700px 400px at 100% 0,color-mix(in srgb,var(--ok) 12%,transparent),transparent),var(--bg);background-attachment:fixed;letter-spacing:.005em}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:color-mix(in srgb,var(--card) 80%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.brand{background:linear-gradient(90deg,var(--pr),var(--ok));-webkit-background-clip:text;background-clip:text;color:transparent;font-size:1.35rem;letter-spacing:-.01em}
+h1{font-size:clamp(1.7rem,4.2vw,2.5rem);font-weight:800;letter-spacing:-.02em}
+main>h1::after{content:"";display:block;width:56px;height:4px;border-radius:4px;margin-top:8px;background:linear-gradient(90deg,var(--pr),var(--ok))}
+h2{font-weight:700;letter-spacing:-.01em}
+.card{border-radius:18px;box-shadow:var(--sh);transition:box-shadow .25s ease,border-color .25s ease}
+.card:hover{border-color:color-mix(in srgb,var(--pr) 40%,var(--bd))}
+.hero{position:relative;overflow:hidden;padding:28px;background:linear-gradient(135deg,var(--card),color-mix(in srgb,var(--pr) 10%,var(--card)))}
+.hero::after{content:"";position:absolute;right:-70px;top:-70px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--pr) 32%,transparent),transparent 70%);pointer-events:none}
+.hero h1{background:linear-gradient(90deg,var(--tx),var(--pr));-webkit-background-clip:text;background-clip:text;color:transparent}
+button:not(.s):not(.d):not(.nb),.btn:not(.s){background:linear-gradient(135deg,var(--pr),var(--pr2))}
+input,select,textarea{border-width:1.5px;border-radius:10px;transition:border-color .2s ease,box-shadow .2s ease}
+input:focus,select:focus,textarea:focus{border-color:var(--pr);box-shadow:0 0 0 4px color-mix(in srgb,var(--pr) 22%,transparent)}
+label{font-size:.9rem}
+.tw{border:1px solid var(--bd);border-radius:12px}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.05em;color:var(--mu)}
+tr:hover td{background:color-mix(in srgb,var(--pr) 5%,transparent)}
+.b{background:color-mix(in srgb,currentColor 12%,transparent);border-color:transparent}
+.b::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:6px}
+.split img{border-radius:18px;box-shadow:0 22px 50px color-mix(in srgb,var(--pr) 30%,transparent)}
+#toast div{border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.3)}
+.foot{max-width:1000px;margin:0 auto;padding:18px 16px 32px;text-align:center;color:var(--mu);font-size:.85rem}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+main>*{animation:rise .55s cubic-bezier(.2,.8,.2,1) both}main>*:nth-child(2){animation-delay:.07s}main>*:nth-child(3){animation-delay:.14s}main>*:nth-child(4){animation-delay:.21s}main>*:nth-child(n+5){animation-delay:.28s}
 @media print{header,#toast,.np{display:none!important}:root{--bg:#fff;--card:#fff;--tx:#000;--mu:#333}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .split{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center;max-width:960px;margin:auto}.split img{width:100%;height:auto;border-radius:12px;display:block}.split .card{margin:0;max-width:none!important}.art p{font-weight:700;text-align:center;margin:10px 0 0}@media(max-width:760px){.split{grid-template-columns:1fr}}
 </style></head><body>
 <header><nav aria-label="Main"><a class="brand" href="#/">🛡️ OfferTrust</a><span id="nav" class="navbox"></span></nav></header>
-<main id="app" tabindex="-1"></main><div id="toast" role="status" aria-live="polite"></div>
+<main id="app" tabindex="-1"></main><footer class="foot np">🛡️ OfferTrust · Never pay a fee to get a job. Verify before you trust.</footer><div id="toast" role="status" aria-live="polite"></div>
 <script>
 const $=s=>document.querySelector(s);
 const e=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -166,7 +194,7 @@ return'<div class="grid"><div class="card"><div class="big">'+s.t+'</div>Offers 
 '<div class="card"><h2>Offers by status</h2>'+bars+'</div><div class="card"><h2>Compensation by job role</h2><p class="mu">Anonymous averages only. No candidate details are shown.</p><div class="tw"><table><caption class="mu">Role statistics</caption><tr><th>Role</th><th>Offers</th><th>Average</th></tr>'+rr+"</table></div></div>"}
 function check(id){const o=DB.offers.find(x=>x.id===id);return'<div class="card"><h1>Check Verification ID</h1><form data-form="check" class="row"><label for="vid" class="mu">Verification ID</label><input id="vid" name="vid" required placeholder="OT-XXXXXXXX" value="'+e(id||"")+'" style="max-width:260px"><button>Check</button></form>'+
 (id?(o?'<h2>'+e(o.id)+"</h2><p>Status: "+badge(o.status)+"</p><p>Verification date: "+e(o.created.slice(0,10))+"</p><p>Company: "+e(o.company)+" – "+(cver(o.company)?"verified company":"not verified")+"</p><p>Evidence summary: "+o.flags.length+" risk indicator(s); HR confirmation "+(o.hrDecision?(o.hrDecision==="yes"?"received":"denied"):"pending")+".</p>":"<p>No record found for that ID.</p>"):"")+"</div>"}
-function home(){const s=stats();return'<section class="card"><div class="split"><div><h1>Know an offer is real before you accept it.</h1><p class="mu">OfferTrust connects candidates, HR teams and admins to verify offer letters, flag scams and keep an evidence-backed blacklist.</p><div class="row"><a class="btn" href="#/register/candidate">I am a candidate</a><a class="btn s" href="#/register/hr">I am HR</a><a class="btn s" href="#/login/admin">Admin</a></div></div><div class="art"><img src="'+IMG+'" alt="Digital identity verification: a glowing AI head surrounded by a passport, ID cards and circuit patterns" width="640" height="617"></div></div></section>'+check("").replace("<h1>","<h2>").replace("</h1>","</h2>")+
+function home(){const s=stats();return'<section class="card hero"><div class="split"><div><h1>Know an offer is real before you accept it.</h1><p class="mu">OfferTrust connects candidates, HR teams and admins to verify offer letters, flag scams and keep an evidence-backed blacklist.</p><div class="row"><a class="btn" href="#/register/candidate">I am a candidate</a><a class="btn s" href="#/register/hr">I am HR</a><a class="btn s" href="#/login/admin">Admin</a></div></div><div class="art"><img src="'+IMG+'" alt="Digital identity verification: a glowing AI head surrounded by a passport, ID cards and circuit patterns" width="640" height="617"></div></div></section>'+check("").replace("<h1>","<h2>").replace("</h1>","</h2>")+
 '<h2 class="sec">How it works</h2><div class="steps">'+
 [["📄","1","Upload","Your offer file is fingerprinted with SHA-256 and checked by transparent, rule-based scam indicators."],["✅","2","HR confirms","Only an approved HR of a verified company can confirm or deny an offer. Uploads never self-verify."],["🔎","3","Public check","Share the Verification ID. Anyone can check the status while private details stay private."]].map(c=>'<article class="fcard"><span class="num" aria-hidden="true">'+c[1]+'</span><div class="ico" aria-hidden="true">'+c[0]+"</div><h3>"+c[2]+"</h3><p>"+c[3]+"</p></article>").join("")+
 '</div><div class="stats"><div><b>'+s.t+"</b><span>offers recorded</span></div><div><b>"+s.vc+"</b><span>verified companies</span></div><div><b>"+DB.blacklist.length+"</b><span>confirmed blacklist</span></div></div>"}
