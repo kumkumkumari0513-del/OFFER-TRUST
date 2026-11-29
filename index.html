@@ -49,6 +49,18 @@ button.d::before{background:#7a1710}
 .mini:hover{border-color:var(--pr);color:var(--pr);transform:translateY(-2px)}.mini.on{background:var(--pr);color:var(--prt);border-color:var(--pr)}
 .mini:focus-visible{outline:3px solid var(--pr);outline-offset:2px}
 .trust{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}.trust span{padding:3px 10px;border-radius:99px;background:var(--bg);border:1px solid var(--bd);font-size:.75rem;font-weight:600}
+.sec{margin:22px 0 12px}
+.steps{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin:0 0 18px}
+.fcard{position:relative;overflow:hidden;padding:22px 20px 20px;border-radius:18px;background:linear-gradient(160deg,var(--card),var(--bg));border:1px solid var(--bd);transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
+.fcard::before{content:"";position:absolute;left:0;top:0;height:4px;width:100%;background:linear-gradient(90deg,var(--pr),var(--ok));transform:scaleX(.25);transform-origin:left;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.fcard:hover{transform:translateY(-6px);box-shadow:0 14px 28px rgba(29,78,216,.18);border-color:var(--pr)}.fcard:hover::before{transform:scaleX(1)}
+.fcard .ico{display:grid;place-items:center;width:52px;height:52px;border-radius:14px;font-size:1.6rem;background:var(--bg);border:1px solid var(--bd);margin-bottom:12px}
+.fcard .num{position:absolute;top:8px;right:16px;font-size:3.4rem;font-weight:800;color:var(--pr);opacity:.12;line-height:1}
+.fcard h3{font-size:1.1rem;margin:0 0 6px}.fcard p{margin:0;color:var(--mu);font-size:.93rem}
+.stats{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.stats div{padding:14px;border-radius:14px;border:1px solid var(--bd);background:var(--card);text-align:center}
+.stats b{display:block;font-size:1.6rem;color:var(--pr)}.stats span{font-size:.82rem;color:var(--mu)}
+@media (prefers-reduced-motion:reduce){.fcard:hover{transform:none}}
 @media print{header,#toast,.np{display:none!important}:root{--bg:#fff;--card:#fff;--tx:#000;--mu:#333}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .split{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center;max-width:960px;margin:auto}.split img{width:100%;height:auto;border-radius:12px;display:block}.split .card{margin:0;max-width:none!important}.art p{font-weight:700;text-align:center;margin:10px 0 0}@media(max-width:760px){.split{grid-template-columns:1fr}}
@@ -155,7 +167,9 @@ return'<div class="grid"><div class="card"><div class="big">'+s.t+'</div>Offers 
 function check(id){const o=DB.offers.find(x=>x.id===id);return'<div class="card"><h1>Check Verification ID</h1><form data-form="check" class="row"><label for="vid" class="mu">Verification ID</label><input id="vid" name="vid" required placeholder="OT-XXXXXXXX" value="'+e(id||"")+'" style="max-width:260px"><button>Check</button></form>'+
 (id?(o?'<h2>'+e(o.id)+"</h2><p>Status: "+badge(o.status)+"</p><p>Verification date: "+e(o.created.slice(0,10))+"</p><p>Company: "+e(o.company)+" – "+(cver(o.company)?"verified company":"not verified")+"</p><p>Evidence summary: "+o.flags.length+" risk indicator(s); HR confirmation "+(o.hrDecision?(o.hrDecision==="yes"?"received":"denied"):"pending")+".</p>":"<p>No record found for that ID.</p>"):"")+"</div>"}
 function home(){const s=stats();return'<section class="card"><div class="split"><div><h1>Know an offer is real before you accept it.</h1><p class="mu">OfferTrust connects candidates, HR teams and admins to verify offer letters, flag scams and keep an evidence-backed blacklist.</p><div class="row"><a class="btn" href="#/register/candidate">I am a candidate</a><a class="btn s" href="#/register/hr">I am HR</a><a class="btn s" href="#/login/admin">Admin</a></div></div><div class="art"><img src="'+IMG+'" alt="Digital identity verification: a glowing AI head surrounded by a passport, ID cards and circuit patterns" width="640" height="617"></div></div></section>'+check("").replace("<h1>","<h2>").replace("</h1>","</h2>")+
-'<div class="grid"><div class="card"><h3>1. Upload</h3><span class="mu">File is fingerprinted with SHA-256 and checked by transparent rules.</span></div><div class="card"><h3>2. HR confirms</h3><span class="mu">Only a verified company’s HR can confirm an offer.</span></div><div class="card"><h3>3. Public check</h3><span class="mu">Share the Verification ID. Private details stay private.</span></div></div><p class="mu">'+s.t+" offers recorded so far · "+s.vc+" verified companies.</p>"}
+'<h2 class="sec">How it works</h2><div class="steps">'+
+[["📄","1","Upload","Your offer file is fingerprinted with SHA-256 and checked by transparent, rule-based scam indicators."],["✅","2","HR confirms","Only an approved HR of a verified company can confirm or deny an offer. Uploads never self-verify."],["🔎","3","Public check","Share the Verification ID. Anyone can check the status while private details stay private."]].map(c=>'<article class="fcard"><span class="num" aria-hidden="true">'+c[1]+'</span><div class="ico" aria-hidden="true">'+c[0]+"</div><h3>"+c[2]+"</h3><p>"+c[3]+"</p></article>").join("")+
+'</div><div class="stats"><div><b>'+s.t+"</b><span>offers recorded</span></div><div><b>"+s.vc+"</b><span>verified companies</span></div><div><b>"+DB.blacklist.length+"</b><span>confirmed blacklist</span></div></div>"}
 const tbl=(h,rows)=>'<div class="tw"><table><tr>'+h.map(x=>"<th>"+x+"</th>").join("")+"</tr>"+(rows||'<tr><td colspan="'+h.length+'" class="mu">Nothing here yet.</td></tr>')+"</table></div>";
 const flagsHtml=o=>o.flags.length?"<ul>"+o.flags.map(x=>"<li><b>"+e(x.title)+":</b> "+e(x.why)+"</li>").join("")+"</ul>":"<span class='mu'>No indicators.</span>";
 function candidate(u){const mine=DB.offers.filter(o=>o.cand===u.id),rep=DB.reports.filter(r=>r.by===u.id);
