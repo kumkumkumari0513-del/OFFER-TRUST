@@ -42,6 +42,13 @@ button.d::before{background:#7a1710}
 .nb.out{color:var(--er);border-color:var(--er)}.nb.out::before{background:var(--er)}.nb.out:hover{color:#fff}
 .chip{padding:6px 12px;border-radius:99px;background:var(--card);border:1px solid var(--bd);font-size:.8rem;font-weight:700;text-transform:capitalize}
 @media (prefers-reduced-motion:reduce){*,*::before{transition:none!important;animation:none!important}button:hover,.btn:hover,.nb:hover,button:active,.btn:active,.nb:active{transform:none}}
+.sm{padding:6px 14px;font-size:.85rem;border-radius:99px}
+.or{display:flex;align-items:center;gap:10px;color:var(--mu);margin:18px 0 10px;font-size:.8rem}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--bd)}
+.sw{margin:14px 0 6px;font-size:.8rem}
+.mini{display:inline-block;padding:5px 12px;border-radius:99px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-size:.82rem;font-weight:600;text-decoration:none;transition:transform .18s ease,border-color .2s ease,color .2s ease}
+.mini:hover{border-color:var(--pr);color:var(--pr);transform:translateY(-2px)}.mini.on{background:var(--pr);color:var(--prt);border-color:var(--pr)}
+.mini:focus-visible{outline:3px solid var(--pr);outline-offset:2px}
+.trust{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}.trust span{padding:3px 10px;border-radius:99px;background:var(--bg);border:1px solid var(--bd);font-size:.75rem;font-weight:600}
 @media print{header,#toast,.np{display:none!important}:root{--bg:#fff;--card:#fff;--tx:#000;--mu:#333}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .split{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center;max-width:960px;margin:auto}.split img{width:100%;height:auto;border-radius:12px;display:block}.split .card{margin:0;max-width:none!important}.art p{font-weight:700;text-align:center;margin:10px 0 0}@media(max-width:760px){.split{grid-template-columns:1fr}}
@@ -131,12 +138,14 @@ try{await act[el.dataset.act](el)}catch(x){toast(x.message,1)}});
 document.addEventListener("change",ev=>{if(ev.target.dataset.act==="showpw")act.showpw(ev.target)});
 const field=(l,n,t,x)=>'<label for="'+n+'">'+l+'</label><input id="'+n+'" name="'+n+'" type="'+(t||"text")+'" required '+(x||"")+">";
 function auth(role,reg){const R={candidate:"Candidate",hr:"HR",admin:"Admin"}[role];
-return'<div class="card" style="max-width:460px;margin:auto"><h1>'+R+(reg?" registration":" login")+'</h1><form data-form="'+(reg?"register":"login")+'" data-role="'+role+'">'+
+return'<div class="card" style="max-width:460px;margin:auto"><h1>'+R+(reg?" registration":" login")+'</h1><p class="trust"><span>🔒 Secure</span><span>✅ Verified offers</span><span>🚫 Scam-aware</span></p><form data-form="'+(reg?"register":"login")+'" data-role="'+role+'">'+
 (reg?field("Full name","name"):"")+field(role==="hr"?"Work email":"Email","email","email",'autocomplete="username"')+(reg&&role==="hr"?field("Company name","company"):"")+
 field("Password","password","password",'autocomplete="'+(reg?"new":"current")+'-password" minlength="'+(reg?12:1)+'" maxlength="128"')+
 '<label><input type="checkbox" data-act="showpw"> Show password</label>'+(reg?'<p class="mu">12–128 characters. Not common, repetitive or containing your email name.</p>':"")+
 '<p><button>'+(reg?"Create account":"Log in")+"</button></p></form>"+
-(role==="admin"?'<p class="mu">Admin accounts are never public. Demo admin: admin@offertrust.demo / Admin-Demo-Pass-2026</p>':reg?'<a href="#/login/'+role+'">Already registered? Log in</a>':'<a href="#/register/'+role+'">New here? Register</a>')+"</div>"}
+(role==="admin"?'<p class="mu">Admin accounts are never public. Demo admin: admin@offertrust.demo / Admin-Demo-Pass-2026</p>':"")+
+'<div class="or"><span>or</span></div><div class="row">'+(role==="admin"?"":reg?'<a class="btn s sm" href="#/login/'+role+'">Already registered? Log in</a>':'<a class="btn s sm" href="#/register/'+role+'">✨ New here? Register</a>')+'<a class="btn s sm" href="#/">← Home</a></div>'+
+'<p class="mu sw">Switch portal</p><div class="row">'+["candidate","hr","admin"].map(r=>'<a class="mini'+(r===role?" on":"")+'" href="#/login/'+r+'"'+(r===role?' aria-current="page"':"")+">"+{candidate:"👤 Candidate",hr:"🏢 HR",admin:"🛡️ Admin"}[r]+"</a>").join("")+"</div></div>"}
 function stats(){const O=DB.offers,c=s=>O.filter(o=>o.status===s).length;return{t:O.length,v:c("Verified"),p:c("Pending"),r:c("Rejected"),s:c("Suspicious"),i:c("Under Investigation"),vc:DB.companies.filter(x=>x.verified).length}}
 function trans(){const s=stats(),roles={};DB.offers.forEach(o=>{const k=o.role.toLowerCase();(roles[k]=roles[k]||[]).push(o.salary)});const mx=Math.max(1,s.t);
 const bars=[["Verified",s.v],["Pending",s.p],["Rejected",s.r],["Suspicious",s.s],["Under Investigation",s.i]].map(a=>'<div class="row"><span style="width:150px">'+a[0]+'</span><div style="flex:1"><div class="bar" style="width:'+(a[1]/mx*100)+'%"></div></div><b>'+a[1]+"</b></div>").join("");
